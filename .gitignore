@@ -1,0 +1,25 @@
+# Node / Frontend
+node_modules/
+dist/
+.vite/
+*.local
+
+# Java / Maven
+target/
+*.jar
+*.war
+.mvn/
+!.mvn/wrapper/maven-wrapper.jar
+
+# Python / ML Service
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Environment & IDE
+.env
+.idea/
+.vscode/
+*.log
