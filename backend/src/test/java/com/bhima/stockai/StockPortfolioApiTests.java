@@ -40,10 +40,32 @@ class StockPortfolioApiTests {
 
     @Test
     void registerLoginAndExecuteTradeFlow() throws Exception {
+        String otpReqBody = objectMapper.writeValueAsString(Map.of("email", "trader.test@bhima.ai"));
+        MvcResult otpRes = mockMvc.perform(post("/api/auth/send-otp")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(otpReqBody))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.devOtp").isNotEmpty())
+            .andReturn();
+        String devOtp = objectMapper.readTree(otpRes.getResponse().getContentAsString()).get("devOtp").asText();
+
+        String badOtpBody = objectMapper.writeValueAsString(Map.of(
+            "fullName", "Test Trader",
+            "email", "trader.test@bhima.ai",
+            "password", "Secret@123",
+            "otp", "0000",
+            "riskTolerance", "MODERATE"
+        ));
+        mockMvc.perform(post("/api/auth/register")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(badOtpBody))
+            .andExpect(status().isBadRequest());
+
         String registerBody = objectMapper.writeValueAsString(Map.of(
             "fullName", "Test Trader",
             "email", "trader.test@bhima.ai",
             "password", "Secret@123",
+            "otp", devOtp,
             "riskTolerance", "MODERATE"
         ));
 

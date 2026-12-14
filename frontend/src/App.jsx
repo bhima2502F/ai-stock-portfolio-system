@@ -40,7 +40,7 @@ export default function App() {
   const [authForm, setAuthForm] = useState(() => {
     const prefillEmail = sessionStorage.getItem("qp_prefill_email") || "";
     if (prefillEmail) sessionStorage.removeItem("qp_prefill_email");
-    return { fullName: "", email: prefillEmail, password: "", riskTolerance: "MODERATE" };
+    return { fullName: "", email: prefillEmail, password: "", otp: "", riskTolerance: "MODERATE" };
   });
   const [authError, setAuthError] = useState("");
   const [authSuccess, setAuthSuccess] = useState(() => {
@@ -50,6 +50,10 @@ export default function App() {
   });
   const [showPassword, setShowPassword] = useState(false);
   const [authLoading, setAuthLoading] = useState(false);
+  const [otpSending, setOtpSending] = useState(false);
+  const [otpSent, setOtpSent] = useState(false);
+  const [otpPreview, setOtpPreview] = useState("");
+  const [otpCooldown, setOtpCooldown] = useState(0);
 
   const [activeTab, setActiveTab] = useState("overview");
   const [portfolios, setPortfolios] = useState([]);
@@ -81,6 +85,12 @@ export default function App() {
     if (!token || !selectedPortfolioId) return;
     loadPortfolioDetails(token, selectedPortfolioId);
   }, [token, selectedPortfolioId]);
+
+  useEffect(() => {
+    if (otpCooldown <= 0) return;
+    const timer = setTimeout(() => setOtpCooldown((c) => c - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [otpCooldown]);
 
   async function loadRecommendations() {
     try {
@@ -129,6 +139,27 @@ export default function App() {
     }
   }
 
+  async function handleSendOtp() {
+    const cleanEmail = authForm.email.trim();
+    if (!cleanEmail) {
+      setAuthError("Enter your email address first to receive a 4-digit OTP");
+      return;
+    }
+    setAuthError("");
+    setAuthSuccess("");
+    setOtpSending(true);
+    try {
+      const res = await api.sendOtp(cleanEmail);
+      setOtpSent(true);
+      setOtpPreview(res.devOtp || "");
+      setOtpCooldown(30);
+    } catch (err) {
+      setAuthError(err.message);
+    } finally {
+      setOtpSending(false);
+    }
+  }
+
   async function handleAuthSubmit(e) {
     e.preventDefault();
     setAuthError("");
@@ -148,7 +179,10 @@ export default function App() {
         );
         sessionStorage.setItem("qp_prefill_email", authForm.email.trim());
         setAuthSuccess("Registration successful! Refreshing to Sign In...");
-        setAuthForm({ fullName: "", email: authForm.email.trim(), password: "", riskTolerance: "MODERATE" });
+        setAuthForm({ fullName: "", email: authForm.email.trim(), password: "", otp: "", riskTolerance: "MODERATE" });
+        setOtpSent(false);
+        setOtpPreview("");
+        setOtpCooldown(0);
         setTimeout(() => {
           window.location.reload();
         }, 1000);
@@ -183,10 +217,13 @@ export default function App() {
     setSelectedPortfolioId(null);
     setAnalytics(null);
     setTransactions([]);
-    setAuthForm({ fullName: "", email: "", password: "", riskTolerance: "MODERATE" });
+    setAuthForm({ fullName: "", email: "", password: "", otp: "", riskTolerance: "MODERATE" });
     setAuthError("");
     setAuthSuccess("");
     setShowPassword(false);
+    setOtpSent(false);
+    setOtpPreview("");
+    setOtpCooldown(0);
   }
 
   async function handleCreatePortfolio(e) {
@@ -270,7 +307,10 @@ export default function App() {
                   setAuthMode("login");
                   setAuthError("");
                   setShowPassword(false);
-                  setAuthForm((prev) => ({ ...prev, password: "" }));
+                  setOtpSent(false);
+                  setOtpPreview("");
+                  setOtpCooldown(0);
+                  setAuthForm((prev) => ({ ...prev, password: "", otp: "" }));
                 }}
                 className={`flex-1 rounded-lg py-2 text-sm font-medium transition ${
                   authMode === "login" ? "bg-indigo-500 text-white" : "text-slate-400 hover:text-white"
@@ -285,7 +325,10 @@ export default function App() {
                   setAuthError("");
                   setAuthSuccess("");
                   setShowPassword(false);
-                  setAuthForm({ fullName: "", email: "", password: "", riskTolerance: "MODERATE" });
+                  setOtpSent(false);
+                  setOtpPreview("");
+                  setOtpCooldown(0);
+                  setAuthForm({ fullName: "", email: "", password: "", otp: "", riskTolerance: "MODERATE" });
                 }}
                 className={`flex-1 rounded-lg py-2 text-sm font-medium transition ${
                   authMode === "register" ? "bg-indigo-500 text-white" : "text-slate-400 hover:text-white"
@@ -324,16 +367,65 @@ export default function App() {
                   </select>
                 </>
               )}
-              <input
-                required
-                type="email"
-                name={authMode === "register" ? "register-email" : "login-email"}
-                autoComplete={authMode === "register" ? "off" : "username"}
-                placeholder="Email Address"
-                value={authForm.email}
-                onChange={(e) => setAuthForm({ ...authForm, email: e.target.value })}
-                className="w-full rounded-xl border border-slate-800 bg-slate-900 px-3.5 py-2.5 text-sm text-white outline-none focus:border-indigo-500"
-              />
+              <div className={authMode === "register" ? "flex gap-2" : ""}>
+                <input
+                  required
+                  type="email"
+                  name={authMode === "register" ? "register-email" : "login-email"}
+                  autoComplete={authMode === "register" ? "off" : "username"}
+                  placeholder="Email Address"
+                  value={authForm.email}
+                  onChange={(e) => {
+                    setAuthForm({ ...authForm, email: e.target.value });
+                    if (authMode === "register" && otpSent) {
+                      setOtpSent(false);
+                      setOtpPreview("");
+                    }
+                  }}
+                  className="w-full rounded-xl border border-slate-800 bg-slate-900 px-3.5 py-2.5 text-sm text-white outline-none focus:border-indigo-500"
+                />
+                {authMode === "register" && (
+                  <button
+                    type="button"
+                    onClick={handleSendOtp}
+                    disabled={otpSending || otpCooldown > 0}
+                    className="shrink-0 rounded-xl border border-indigo-500/40 bg-indigo-500/15 px-3.5 py-2.5 text-xs font-semibold text-indigo-300 transition hover:bg-indigo-500/25 disabled:opacity-50"
+                  >
+                    {otpSending ? "Sending..." : otpCooldown > 0 ? `Resend (${otpCooldown}s)` : otpSent ? "Resend OTP" : "Send OTP"}
+                  </button>
+                )}
+              </div>
+
+              {authMode === "register" && (
+                <div className="space-y-2">
+                  <input
+                    required
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={4}
+                    pattern="\d{4}"
+                    name="register-otp"
+                    autoComplete="one-time-code"
+                    placeholder="Enter 4-digit OTP"
+                    value={authForm.otp}
+                    onChange={(e) =>
+                      setAuthForm({
+                        ...authForm,
+                        otp: e.target.value.replace(/\D/g, "").slice(0, 4),
+                      })
+                    }
+                    className="w-full rounded-xl border border-slate-800 bg-slate-900 px-3.5 py-2.5 text-sm tracking-[0.25em] text-white outline-none focus:border-indigo-500"
+                  />
+                  {otpSent && (
+                    <div className="flex items-center justify-between rounded-lg border border-sky-500/30 bg-sky-500/10 px-3 py-1.5 text-xs text-sky-300">
+                      <span>4-digit OTP sent to {authForm.email.trim()}</span>
+                      {otpPreview && (
+                        <span className="font-mono font-bold text-white">OTP: {otpPreview}</span>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
               <div className="relative">
                 <input
                   required

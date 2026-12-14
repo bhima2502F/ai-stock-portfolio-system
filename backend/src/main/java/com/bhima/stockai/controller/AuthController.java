@@ -3,6 +3,8 @@ package com.bhima.stockai.controller;
 import com.bhima.stockai.dto.Dtos.AuthResponse;
 import com.bhima.stockai.dto.Dtos.LoginRequest;
 import com.bhima.stockai.dto.Dtos.RegisterRequest;
+import com.bhima.stockai.dto.Dtos.SendOtpRequest;
+import com.bhima.stockai.dto.Dtos.SendOtpResponse;
 import com.bhima.stockai.dto.Dtos.UserProfileDto;
 import com.bhima.stockai.model.Portfolio;
 import com.bhima.stockai.model.UserAccount;
@@ -11,6 +13,7 @@ import com.bhima.stockai.repository.UserAccountRepository;
 import com.bhima.stockai.security.AuthInterceptor;
 import com.bhima.stockai.security.JwtService;
 import com.bhima.stockai.security.PasswordUtil;
+import com.bhima.stockai.service.OtpService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.math.BigDecimal;
@@ -25,15 +28,28 @@ public class AuthController {
     private final UserAccountRepository userRepo;
     private final PortfolioRepository portfolioRepo;
     private final JwtService jwtService;
+    private final OtpService otpService;
 
     public AuthController(
         UserAccountRepository userRepo,
         PortfolioRepository portfolioRepo,
-        JwtService jwtService
+        JwtService jwtService,
+        OtpService otpService
     ) {
         this.userRepo = userRepo;
         this.portfolioRepo = portfolioRepo;
         this.jwtService = jwtService;
+        this.otpService = otpService;
+    }
+
+    @PostMapping("/send-otp")
+    public SendOtpResponse sendOtp(@Valid @RequestBody SendOtpRequest req) {
+        String email = req.email().trim().toLowerCase(Locale.ROOT);
+        if (userRepo.existsByEmailIgnoreCase(email)) {
+            throw new IllegalArgumentException("An account with this email already exists");
+        }
+        String code = otpService.issueOtp(email);
+        return new SendOtpResponse("4-digit OTP sent to " + email, otpService.getTtlSeconds(), code);
     }
 
     @PostMapping("/register")
@@ -43,6 +59,7 @@ public class AuthController {
         if (userRepo.existsByEmailIgnoreCase(email)) {
             throw new IllegalArgumentException("An account with this email already exists");
         }
+        otpService.verifyAndConsume(email, req.otp());
         String risk = req.riskTolerance() != null && !req.riskTolerance().isBlank()
             ? req.riskTolerance().toUpperCase(Locale.ROOT)
             : "MODERATE";

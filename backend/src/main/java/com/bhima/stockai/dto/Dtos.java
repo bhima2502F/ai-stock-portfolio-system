@@ -12,10 +12,21 @@ public final class Dtos {
 
     private Dtos() {}
 
+    public record SendOtpRequest(
+        @NotBlank @Email String email
+    ) {}
+
+    public record SendOtpResponse(
+        String message,
+        int expiresInSeconds,
+        String devOtp
+    ) {}
+
     public record RegisterRequest(
         @NotBlank String fullName,
         @NotBlank @Email String email,
         @NotBlank String password,
+        @NotBlank String otp,
         String riskTolerance
     ) {}
 
