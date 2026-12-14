@@ -6,6 +6,8 @@ import {
   BarChart3,
   BrainCircuit,
   Briefcase,
+  Eye,
+  EyeOff,
   History,
   LogOut,
   Plus,
@@ -14,6 +16,7 @@ import {
   ShieldCheck,
   Sparkles,
   TrendingUp,
+  User,
   Wallet,
 } from "lucide-react";
 import { api } from "./api.js";
@@ -34,8 +37,18 @@ export default function App() {
   const [token, setToken] = useState(() => localStorage.getItem("qp_token") || "");
   const [user, setUser] = useState(null);
   const [authMode, setAuthMode] = useState("login");
-  const [authForm, setAuthForm] = useState({ fullName: "", email: "", password: "", riskTolerance: "MODERATE" });
+  const [authForm, setAuthForm] = useState(() => {
+    const prefillEmail = sessionStorage.getItem("qp_prefill_email") || "";
+    if (prefillEmail) sessionStorage.removeItem("qp_prefill_email");
+    return { fullName: "", email: prefillEmail, password: "", riskTolerance: "MODERATE" };
+  });
   const [authError, setAuthError] = useState("");
+  const [authSuccess, setAuthSuccess] = useState(() => {
+    const msg = sessionStorage.getItem("qp_auth_success") || "";
+    if (msg) sessionStorage.removeItem("qp_auth_success");
+    return msg;
+  });
+  const [showPassword, setShowPassword] = useState(false);
   const [authLoading, setAuthLoading] = useState(false);
 
   const [activeTab, setActiveTab] = useState("overview");
@@ -119,15 +132,27 @@ export default function App() {
   async function handleAuthSubmit(e) {
     e.preventDefault();
     setAuthError("");
+    setAuthSuccess("");
     setAuthLoading(true);
     try {
-      const res =
-        authMode === "login"
-          ? await api.login(authForm.email, authForm.password)
-          : await api.register(authForm);
-      localStorage.setItem("qp_token", res.token);
-      setToken(res.token);
-      setUser(res.user);
+      if (authMode === "login") {
+        const res = await api.login(authForm.email, authForm.password);
+        localStorage.setItem("qp_token", res.token);
+        setToken(res.token);
+        setUser(res.user);
+      } else {
+        await api.register(authForm);
+        sessionStorage.setItem(
+          "qp_auth_success",
+          "Registration successful! Please sign in with your new account."
+        );
+        sessionStorage.setItem("qp_prefill_email", authForm.email.trim());
+        setAuthSuccess("Registration successful! Refreshing to Sign In...");
+        setAuthForm({ fullName: "", email: authForm.email.trim(), password: "", riskTolerance: "MODERATE" });
+        setTimeout(() => {
+          window.location.reload();
+        }, 1000);
+      }
     } catch (err) {
       setAuthError(err.message);
     } finally {
@@ -237,7 +262,11 @@ export default function App() {
             <div className="mb-5 flex gap-2 rounded-xl bg-slate-900 p-1">
               <button
                 type="button"
-                onClick={() => setAuthMode("login")}
+                onClick={() => {
+                  setAuthMode("login");
+                  setAuthError("");
+                  setShowPassword(false);
+                }}
                 className={`flex-1 rounded-lg py-2 text-sm font-medium transition ${
                   authMode === "login" ? "bg-indigo-500 text-white" : "text-slate-400 hover:text-white"
                 }`}
@@ -246,7 +275,12 @@ export default function App() {
               </button>
               <button
                 type="button"
-                onClick={() => setAuthMode("register")}
+                onClick={() => {
+                  setAuthMode("register");
+                  setAuthError("");
+                  setAuthSuccess("");
+                  setShowPassword(false);
+                }}
                 className={`flex-1 rounded-lg py-2 text-sm font-medium transition ${
                   authMode === "register" ? "bg-indigo-500 text-white" : "text-slate-400 hover:text-white"
                 }`}
@@ -284,15 +318,30 @@ export default function App() {
                 onChange={(e) => setAuthForm({ ...authForm, email: e.target.value })}
                 className="w-full rounded-xl border border-slate-800 bg-slate-900 px-3.5 py-2.5 text-sm text-white outline-none focus:border-indigo-500"
               />
-              <input
-                required
-                type="password"
-                placeholder="Password"
-                value={authForm.password}
-                onChange={(e) => setAuthForm({ ...authForm, password: e.target.value })}
-                className="w-full rounded-xl border border-slate-800 bg-slate-900 px-3.5 py-2.5 text-sm text-white outline-none focus:border-indigo-500"
-              />
+              <div className="relative">
+                <input
+                  required
+                  type={showPassword ? "text" : "password"}
+                  placeholder="Password"
+                  value={authForm.password}
+                  onChange={(e) => setAuthForm({ ...authForm, password: e.target.value })}
+                  className="w-full rounded-xl border border-slate-800 bg-slate-900 py-2.5 pl-3.5 pr-10 text-sm text-white outline-none focus:border-indigo-500"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 hover:text-white"
+                >
+                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
 
+              {authSuccess && (
+                <p className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-300">
+                  {authSuccess}
+                </p>
+              )}
               {authError && <p className="rounded-lg bg-rose-500/10 px-3 py-2 text-xs text-rose-400">{authError}</p>}
 
               <button
@@ -359,6 +408,11 @@ export default function App() {
             >
               <Plus className="h-3.5 w-3.5" /> New Portfolio
             </button>
+
+            <div className="flex items-center gap-2 rounded-xl border border-slate-800 bg-slate-900 px-3 py-2 text-xs">
+              <User className="h-4 w-4 text-indigo-400" />
+              <span className="font-medium text-slate-200">{user.fullName}</span>
+            </div>
 
             <div className="flex items-center gap-2 rounded-xl border border-slate-800 bg-slate-900 px-3 py-2 text-xs">
               <Wallet className="h-4 w-4 text-emerald-400" />
