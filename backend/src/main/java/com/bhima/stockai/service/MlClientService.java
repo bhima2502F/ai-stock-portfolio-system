@@ -41,7 +41,11 @@ public class MlClientService {
         @Value("${app.ml-service.url}") String mlServiceUrl,
         AiRecommendationRepository recommendationRepository
     ) {
-        this.restClient = RestClient.builder().baseUrl(mlServiceUrl).build();
+        String normalizedUrl = mlServiceUrl == null ? "http://localhost:8000" : mlServiceUrl.trim();
+        if (!normalizedUrl.startsWith("http://") && !normalizedUrl.startsWith("https://")) {
+            normalizedUrl = "https://" + normalizedUrl;
+        }
+        this.restClient = RestClient.builder().baseUrl(normalizedUrl).build();
         this.recommendationRepository = recommendationRepository;
     }
 

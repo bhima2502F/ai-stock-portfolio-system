@@ -1,6 +1,7 @@
 services:
   - type: web
     name: quantpulse-ml-service
+    plan: free
     runtime: docker
     rootDir: ml-service
     dockerfilePath: ./Dockerfile
@@ -11,6 +12,7 @@ services:
 
   - type: web
     name: quantpulse-backend
+    plan: free
     runtime: docker
     rootDir: backend
     dockerfilePath: ./Dockerfile
@@ -19,4 +21,7 @@ services:
       - key: JWT_SECRET
         generateValue: true
       - key: ML_SERVICE_URL
-        sync: false
+        fromService:
+          type: web
+          name: quantpulse-ml-service
+          property: host
