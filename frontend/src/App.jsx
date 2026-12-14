@@ -329,11 +329,26 @@ export default function App() {
                 />
                 <button
                   type="button"
-                  onClick={() => setShowPassword((prev) => !prev)}
-                  aria-label={showPassword ? "Hide password" : "Show password"}
-                  className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 hover:text-white"
+                  onPointerDown={(e) => {
+                    e.preventDefault();
+                    setShowPassword(true);
+                  }}
+                  onPointerUp={() => setShowPassword(false)}
+                  onPointerLeave={() => setShowPassword(false)}
+                  onPointerCancel={() => setShowPassword(false)}
+                  onBlur={() => setShowPassword(false)}
+                  onKeyDown={(e) => {
+                    if (e.key === " " || e.key === "Enter") {
+                      e.preventDefault();
+                      setShowPassword(true);
+                    }
+                  }}
+                  onKeyUp={() => setShowPassword(false)}
+                  title="Hold to show password"
+                  aria-label="Hold to show password"
+                  className="absolute inset-y-0 right-0 flex select-none items-center px-3 text-slate-400 hover:text-white"
                 >
-                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  {showPassword ? <EyeOff className="h-4 w-4 text-indigo-400" /> : <Eye className="h-4 w-4" />}
                 </button>
               </div>
 
