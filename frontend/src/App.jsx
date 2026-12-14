@@ -183,6 +183,10 @@ export default function App() {
     setSelectedPortfolioId(null);
     setAnalytics(null);
     setTransactions([]);
+    setAuthForm({ fullName: "", email: "", password: "", riskTolerance: "MODERATE" });
+    setAuthError("");
+    setAuthSuccess("");
+    setShowPassword(false);
   }
 
   async function handleCreatePortfolio(e) {
@@ -266,6 +270,7 @@ export default function App() {
                   setAuthMode("login");
                   setAuthError("");
                   setShowPassword(false);
+                  setAuthForm((prev) => ({ ...prev, password: "" }));
                 }}
                 className={`flex-1 rounded-lg py-2 text-sm font-medium transition ${
                   authMode === "login" ? "bg-indigo-500 text-white" : "text-slate-400 hover:text-white"
@@ -280,6 +285,7 @@ export default function App() {
                   setAuthError("");
                   setAuthSuccess("");
                   setShowPassword(false);
+                  setAuthForm({ fullName: "", email: "", password: "", riskTolerance: "MODERATE" });
                 }}
                 className={`flex-1 rounded-lg py-2 text-sm font-medium transition ${
                   authMode === "register" ? "bg-indigo-500 text-white" : "text-slate-400 hover:text-white"
@@ -289,17 +295,25 @@ export default function App() {
               </button>
             </div>
 
-            <form onSubmit={handleAuthSubmit} className="space-y-3.5">
+            <form
+              key={authMode}
+              onSubmit={handleAuthSubmit}
+              autoComplete={authMode === "register" ? "off" : "on"}
+              className="space-y-3.5"
+            >
               {authMode === "register" && (
                 <>
                   <input
                     required
+                    name="register-full-name"
+                    autoComplete="name"
                     placeholder="Full Name"
                     value={authForm.fullName}
                     onChange={(e) => setAuthForm({ ...authForm, fullName: e.target.value })}
                     className="w-full rounded-xl border border-slate-800 bg-slate-900 px-3.5 py-2.5 text-sm text-white outline-none focus:border-indigo-500"
                   />
                   <select
+                    name="register-risk"
                     value={authForm.riskTolerance}
                     onChange={(e) => setAuthForm({ ...authForm, riskTolerance: e.target.value })}
                     className="w-full rounded-xl border border-slate-800 bg-slate-900 px-3.5 py-2.5 text-sm text-white outline-none focus:border-indigo-500"
@@ -313,6 +327,8 @@ export default function App() {
               <input
                 required
                 type="email"
+                name={authMode === "register" ? "register-email" : "login-email"}
+                autoComplete={authMode === "register" ? "off" : "username"}
                 placeholder="Email Address"
                 value={authForm.email}
                 onChange={(e) => setAuthForm({ ...authForm, email: e.target.value })}
@@ -322,6 +338,8 @@ export default function App() {
                 <input
                   required
                   type={showPassword ? "text" : "password"}
+                  name={authMode === "register" ? "register-password" : "login-password"}
+                  autoComplete={authMode === "register" ? "new-password" : "current-password"}
                   placeholder="Password"
                   value={authForm.password}
                   onChange={(e) => setAuthForm({ ...authForm, password: e.target.value })}
