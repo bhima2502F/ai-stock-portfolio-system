@@ -45,6 +45,7 @@ public class PortfolioService {
         this.mlClientService = mlClientService;
     }
 
+    @Transactional(readOnly = true)
     public List<PortfolioSummaryDto> listPortfolios(Long userId) {
         return portfolioRepo.findByUserIdOrderByIdAsc(userId).stream()
             .map(p -> new PortfolioSummaryDto(p.getId(), p.getName(), p.getDescription(), p.getTargetRisk(), p.getCreatedAt()))
@@ -66,6 +67,7 @@ public class PortfolioService {
         return new PortfolioSummaryDto(saved.getId(), saved.getName(), saved.getDescription(), saved.getTargetRisk(), saved.getCreatedAt());
     }
 
+    @Transactional(readOnly = true)
     public Map<String, Object> getPortfolioAnalytics(Long userId, Long portfolioId) {
         Portfolio portfolio = portfolioRepo.findByIdAndUserId(portfolioId, userId)
             .orElseThrow(() -> new IllegalArgumentException("Portfolio not found"));
@@ -154,6 +156,7 @@ public class PortfolioService {
         return getPortfolioAnalytics(userId, portfolioId);
     }
 
+    @Transactional(readOnly = true)
     public List<TransactionDto> listTransactions(Long userId, Long portfolioId) {
         List<StockTransaction> txs = portfolioId != null
             ? txRepo.findByPortfolioIdAndPortfolioUserIdOrderByExecutedAtDesc(portfolioId, userId)

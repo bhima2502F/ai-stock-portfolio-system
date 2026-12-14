@@ -66,6 +66,11 @@ class StockPortfolioApiTests {
         long portfolioId = objectMapper.readTree(portfoliosRes.getResponse().getContentAsString())
             .get(0).get("id").asLong();
 
+        mockMvc.perform(get("/api/portfolios/" + portfolioId + "/analytics")
+                .header("Authorization", "Bearer " + token))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.totalAccountValue").value(25000.0));
+
         String buyBody = objectMapper.writeValueAsString(Map.of(
             "symbol", "AAPL",
             "tradeType", "BUY",
