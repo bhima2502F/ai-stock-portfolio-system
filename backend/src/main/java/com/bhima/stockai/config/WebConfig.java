@@ -32,6 +32,7 @@ public class WebConfig implements WebMvcConfigurer {
                 "/api/auth/login",
                 "/api/auth/register",
                 "/api/auth/send-otp",
+                "/api/auth/forgot-password/**",
                 "/api/stocks/**"
             );
     }

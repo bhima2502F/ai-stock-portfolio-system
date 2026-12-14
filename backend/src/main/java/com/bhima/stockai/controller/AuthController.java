@@ -2,7 +2,9 @@ package com.bhima.stockai.controller;
 
 import com.bhima.stockai.dto.Dtos.AuthResponse;
 import com.bhima.stockai.dto.Dtos.LoginRequest;
+import com.bhima.stockai.dto.Dtos.MessageResponse;
 import com.bhima.stockai.dto.Dtos.RegisterRequest;
+import com.bhima.stockai.dto.Dtos.ResetPasswordRequest;
 import com.bhima.stockai.dto.Dtos.SendOtpRequest;
 import com.bhima.stockai.dto.Dtos.SendOtpResponse;
 import com.bhima.stockai.dto.Dtos.UserProfileDto;
@@ -92,6 +94,28 @@ public class AuthController {
         }
         String token = jwtService.generateToken(user.getId(), user.getEmail());
         return new AuthResponse(token, toDto(user));
+    }
+
+    @PostMapping("/forgot-password/send-otp")
+    public SendOtpResponse sendResetOtp(@Valid @RequestBody SendOtpRequest req) {
+        String email = req.email().trim().toLowerCase(Locale.ROOT);
+        if (!userRepo.existsByEmailIgnoreCase(email)) {
+            throw new IllegalArgumentException("No account found with this email");
+        }
+        String code = otpService.issueOtp("RESET", email);
+        return new SendOtpResponse("4-digit reset OTP sent to " + email, otpService.getTtlSeconds(), code);
+    }
+
+    @PostMapping("/forgot-password/reset")
+    @Transactional
+    public MessageResponse resetPassword(@Valid @RequestBody ResetPasswordRequest req) {
+        String email = req.email().trim().toLowerCase(Locale.ROOT);
+        UserAccount user = userRepo.findByEmailIgnoreCase(email)
+            .orElseThrow(() -> new IllegalArgumentException("No account found with this email"));
+        otpService.verifyAndConsume("RESET", email, req.otp());
+        user.setPasswordHash(PasswordUtil.hash(req.newPassword()));
+        userRepo.save(user);
+        return new MessageResponse("Password reset successful! Please sign in with your new password.");
     }
 
     @GetMapping("/me")

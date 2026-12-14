@@ -113,5 +113,40 @@ class StockPortfolioApiTests {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$[0].symbol").value("AAPL"))
             .andExpect(jsonPath("$[0].tradeType").value("BUY"));
+
+        MvcResult resetOtpRes = mockMvc.perform(post("/api/auth/forgot-password/send-otp")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(otpReqBody))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.devOtp").isNotEmpty())
+            .andReturn();
+        String resetOtp = objectMapper.readTree(resetOtpRes.getResponse().getContentAsString()).get("devOtp").asText();
+
+        mockMvc.perform(post("/api/auth/forgot-password/reset")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(Map.of(
+                    "email", "trader.test@bhima.ai",
+                    "otp", resetOtp,
+                    "newPassword", "NewSecret@456"
+                ))))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.message").isNotEmpty());
+
+        mockMvc.perform(post("/api/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(Map.of(
+                    "email", "trader.test@bhima.ai",
+                    "password", "Secret@123"
+                ))))
+            .andExpect(status().isBadRequest());
+
+        mockMvc.perform(post("/api/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(Map.of(
+                    "email", "trader.test@bhima.ai",
+                    "password", "NewSecret@456"
+                ))))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.token").isNotEmpty());
     }
 }

@@ -30,6 +30,16 @@ public final class Dtos {
         String riskTolerance
     ) {}
 
+    public record ResetPasswordRequest(
+        @NotBlank @Email String email,
+        @NotBlank String otp,
+        @NotBlank String newPassword
+    ) {}
+
+    public record MessageResponse(
+        String message
+    ) {}
+
     public record LoginRequest(
         @NotBlank @Email String email,
         @NotBlank String password

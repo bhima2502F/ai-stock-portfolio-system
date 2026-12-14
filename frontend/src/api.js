@@ -31,6 +31,12 @@ export const api = {
   register: (payload) =>
     request("/auth/register", { method: "POST", body: JSON.stringify(payload) }),
 
+  sendResetOtp: (email) =>
+    request("/auth/forgot-password/send-otp", { method: "POST", body: JSON.stringify({ email }) }),
+
+  resetPassword: (payload) =>
+    request("/auth/forgot-password/reset", { method: "POST", body: JSON.stringify(payload) }),
+
   getMe: (token) => request("/auth/me", {}, token),
 
   getPortfolios: (token) => request("/portfolios", {}, token),

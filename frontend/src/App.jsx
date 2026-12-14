@@ -149,7 +149,10 @@ export default function App() {
     setAuthSuccess("");
     setOtpSending(true);
     try {
-      const res = await api.sendOtp(cleanEmail);
+      const res =
+        authMode === "forgot"
+          ? await api.sendResetOtp(cleanEmail)
+          : await api.sendOtp(cleanEmail);
       setOtpSent(true);
       setOtpPreview(res.devOtp || "");
       setOtpCooldown(30);
@@ -158,6 +161,23 @@ export default function App() {
     } finally {
       setOtpSending(false);
     }
+  }
+
+  function switchAuthMode(nextMode, keepEmail = false) {
+    setAuthMode(nextMode);
+    setAuthError("");
+    if (nextMode !== "login") setAuthSuccess("");
+    setShowPassword(false);
+    setOtpSent(false);
+    setOtpPreview("");
+    setOtpCooldown(0);
+    setAuthForm((prev) => ({
+      fullName: "",
+      email: keepEmail ? prev.email : "",
+      password: "",
+      otp: "",
+      riskTolerance: "MODERATE",
+    }));
   }
 
   async function handleAuthSubmit(e) {
@@ -171,7 +191,7 @@ export default function App() {
         localStorage.setItem("qp_token", res.token);
         setToken(res.token);
         setUser(res.user);
-      } else {
+      } else if (authMode === "register") {
         await api.register(authForm);
         sessionStorage.setItem(
           "qp_auth_success",
@@ -179,6 +199,25 @@ export default function App() {
         );
         sessionStorage.setItem("qp_prefill_email", authForm.email.trim());
         setAuthSuccess("Registration successful! Refreshing to Sign In...");
+        setAuthForm({ fullName: "", email: authForm.email.trim(), password: "", otp: "", riskTolerance: "MODERATE" });
+        setOtpSent(false);
+        setOtpPreview("");
+        setOtpCooldown(0);
+        setTimeout(() => {
+          window.location.reload();
+        }, 1000);
+      } else {
+        await api.resetPassword({
+          email: authForm.email.trim(),
+          otp: authForm.otp,
+          newPassword: authForm.password,
+        });
+        sessionStorage.setItem(
+          "qp_auth_success",
+          "Password reset successful! Please sign in with your new password."
+        );
+        sessionStorage.setItem("qp_prefill_email", authForm.email.trim());
+        setAuthSuccess("Password reset successful! Refreshing to Sign In...");
         setAuthForm({ fullName: "", email: authForm.email.trim(), password: "", otp: "", riskTolerance: "MODERATE" });
         setOtpSent(false);
         setOtpPreview("");
@@ -272,6 +311,7 @@ export default function App() {
   }, [analytics]);
 
   if (!token || !user) {
+    const isOtpMode = authMode === "register" || authMode === "forgot";
     return (
       <div className="flex min-h-screen items-center justify-center bg-slate-950 px-4 py-12">
         <div className="grid w-full max-w-4xl gap-8 rounded-3xl border border-slate-800 bg-slate-900/80 p-8 shadow-2xl md:grid-cols-2">
@@ -300,48 +340,47 @@ export default function App() {
           </div>
 
           <div className="rounded-2xl border border-slate-800 bg-slate-950 p-6">
-            <div className="mb-5 flex gap-2 rounded-xl bg-slate-900 p-1">
-              <button
-                type="button"
-                onClick={() => {
-                  setAuthMode("login");
-                  setAuthError("");
-                  setShowPassword(false);
-                  setOtpSent(false);
-                  setOtpPreview("");
-                  setOtpCooldown(0);
-                  setAuthForm((prev) => ({ ...prev, password: "", otp: "" }));
-                }}
-                className={`flex-1 rounded-lg py-2 text-sm font-medium transition ${
-                  authMode === "login" ? "bg-indigo-500 text-white" : "text-slate-400 hover:text-white"
-                }`}
-              >
-                Sign In
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setAuthMode("register");
-                  setAuthError("");
-                  setAuthSuccess("");
-                  setShowPassword(false);
-                  setOtpSent(false);
-                  setOtpPreview("");
-                  setOtpCooldown(0);
-                  setAuthForm({ fullName: "", email: "", password: "", otp: "", riskTolerance: "MODERATE" });
-                }}
-                className={`flex-1 rounded-lg py-2 text-sm font-medium transition ${
-                  authMode === "register" ? "bg-indigo-500 text-white" : "text-slate-400 hover:text-white"
-                }`}
-              >
-                Register
-              </button>
-            </div>
+            {authMode === "forgot" ? (
+              <div className="mb-5 flex items-center justify-between">
+                <div>
+                  <h2 className="text-base font-semibold text-white">Reset Password</h2>
+                  <p className="text-xs text-slate-400">Verify your email with a 4-digit OTP</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => switchAuthMode("login", true)}
+                  className="text-xs font-medium text-indigo-400 hover:text-indigo-300"
+                >
+                  Back to Sign In
+                </button>
+              </div>
+            ) : (
+              <div className="mb-5 flex gap-2 rounded-xl bg-slate-900 p-1">
+                <button
+                  type="button"
+                  onClick={() => switchAuthMode("login", true)}
+                  className={`flex-1 rounded-lg py-2 text-sm font-medium transition ${
+                    authMode === "login" ? "bg-indigo-500 text-white" : "text-slate-400 hover:text-white"
+                  }`}
+                >
+                  Sign In
+                </button>
+                <button
+                  type="button"
+                  onClick={() => switchAuthMode("register", false)}
+                  className={`flex-1 rounded-lg py-2 text-sm font-medium transition ${
+                    authMode === "register" ? "bg-indigo-500 text-white" : "text-slate-400 hover:text-white"
+                  }`}
+                >
+                  Register
+                </button>
+              </div>
+            )}
 
             <form
               key={authMode}
               onSubmit={handleAuthSubmit}
-              autoComplete={authMode === "register" ? "off" : "on"}
+              autoComplete={isOtpMode ? "off" : "on"}
               className="space-y-3.5"
             >
               {authMode === "register" && (
@@ -367,24 +406,24 @@ export default function App() {
                   </select>
                 </>
               )}
-              <div className={authMode === "register" ? "flex gap-2" : ""}>
+              <div className={isOtpMode ? "flex gap-2" : ""}>
                 <input
                   required
                   type="email"
-                  name={authMode === "register" ? "register-email" : "login-email"}
-                  autoComplete={authMode === "register" ? "off" : "username"}
+                  name={`${authMode}-email`}
+                  autoComplete={isOtpMode ? "off" : "username"}
                   placeholder="Email Address"
                   value={authForm.email}
                   onChange={(e) => {
                     setAuthForm({ ...authForm, email: e.target.value });
-                    if (authMode === "register" && otpSent) {
+                    if (isOtpMode && otpSent) {
                       setOtpSent(false);
                       setOtpPreview("");
                     }
                   }}
                   className="w-full rounded-xl border border-slate-800 bg-slate-900 px-3.5 py-2.5 text-sm text-white outline-none focus:border-indigo-500"
                 />
-                {authMode === "register" && (
+                {isOtpMode && (
                   <button
                     type="button"
                     onClick={handleSendOtp}
@@ -396,7 +435,7 @@ export default function App() {
                 )}
               </div>
 
-              {authMode === "register" && (
+              {isOtpMode && (
                 <div className="space-y-2">
                   <input
                     required
@@ -404,7 +443,7 @@ export default function App() {
                     inputMode="numeric"
                     maxLength={4}
                     pattern="\d{4}"
-                    name="register-otp"
+                    name={`${authMode}-otp`}
                     autoComplete="one-time-code"
                     placeholder="Enter 4-digit OTP"
                     value={authForm.otp}
@@ -430,9 +469,9 @@ export default function App() {
                 <input
                   required
                   type={showPassword ? "text" : "password"}
-                  name={authMode === "register" ? "register-password" : "login-password"}
-                  autoComplete={authMode === "register" ? "new-password" : "current-password"}
-                  placeholder="Password"
+                  name={`${authMode}-password`}
+                  autoComplete={isOtpMode ? "new-password" : "current-password"}
+                  placeholder={authMode === "forgot" ? "New Password" : "Password"}
                   value={authForm.password}
                   onChange={(e) => setAuthForm({ ...authForm, password: e.target.value })}
                   className="w-full rounded-xl border border-slate-800 bg-slate-900 py-2.5 pl-3.5 pr-10 text-sm text-white outline-none focus:border-indigo-500"
@@ -462,6 +501,18 @@ export default function App() {
                 </button>
               </div>
 
+              {authMode === "login" && (
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => switchAuthMode("forgot", true)}
+                    className="text-xs font-medium text-indigo-400 hover:text-indigo-300"
+                  >
+                    Forgot password?
+                  </button>
+                </div>
+              )}
+
               {authSuccess && (
                 <p className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-300">
                   {authSuccess}
@@ -474,7 +525,13 @@ export default function App() {
                 disabled={authLoading}
                 className="w-full rounded-xl bg-indigo-500 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-400 disabled:opacity-50"
               >
-                {authLoading ? "Authenticating..." : authMode === "login" ? "Sign In" : "Create Account ($25,000 Paper Cash)"}
+                {authLoading
+                  ? "Processing..."
+                  : authMode === "login"
+                  ? "Sign In"
+                  : authMode === "register"
+                  ? "Create Account ($25,000 Paper Cash)"
+                  : "Reset Password"}
               </button>
             </form>
 
